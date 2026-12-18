@@ -112,7 +112,7 @@ jobs:
         # Critical/High/Medium/Low levels and omits suppressed findings, so
         # GitHub's Code scanning tab only surfaces actionable alerts.
         if: always() && hashFiles('.ash/ash_output/reports/ash.ghas.sarif') != ''
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           sarif_file: .ash/ash_output/reports/ash.ghas.sarif
           category: ash
