@@ -101,6 +101,7 @@ describe('DataplaneConfig', () => {
     expect(config.ECS_CPU_UTILIZATION_TARGET).toBe(75);
     expect(config.JAVA_OPTS).toBe('-server -Xms1024m -Xmx1638m');
     expect(config.DATABASE_INSTANCE_TYPE).toBe('r5.large');
+    expect(config.DATABASE_ENGINE_VERSION).toBe('8.0');
     expect(config.DOMAIN_INTERNET_FACING).toBe(true);
   });
 
@@ -796,6 +797,53 @@ describe('cdk-nag Compliance Checks - Dataplane', () => {
 
   test('No unacknowledged Warnings', () => {
     expect(nagWarnings).toHaveLength(0);
+  });
+});
+
+describe('Database engine version', () => {
+  let stack: Stack;
+  let vpc: Vpc;
+  let securityGroup: SecurityGroup;
+
+  beforeEach(() => {
+    const app = new App();
+    stack = new Stack(app, 'TestStack', { env: createTestEnvironment() });
+    vpc = createTestVpc(stack);
+    securityGroup = new SecurityGroup(stack, 'TestSG', { vpc, description: 'Test security group' });
+  });
+
+  const synth = (config: ConstructorParameters<typeof DataplaneConfig>[0]) => {
+    new Dataplane(stack, 'Dataplane', {
+      account: createTestAccount(),
+      vpc,
+      securityGroup,
+      config: new DataplaneConfig({ DOMAIN_INTERNET_FACING: false, ...config }),
+    });
+    return Template.fromStack(stack);
+  };
+
+  test('defaults to the Aurora MySQL 3 major version without pinning a minor', () => {
+    const template = synth({});
+    template.hasResourceProperties('AWS::RDS::DBCluster', {
+      Engine: 'aurora-mysql',
+      EngineVersion: '8.0',
+    });
+  });
+
+  test('passes a pinned full version through unchanged', () => {
+    const template = synth({ DATABASE_ENGINE_VERSION: '8.0.mysql_aurora.3.10.3' });
+    template.hasResourceProperties('AWS::RDS::DBCluster', {
+      EngineVersion: '8.0.mysql_aurora.3.10.3',
+    });
+  });
+
+  test('enables auto minor version upgrade on all instances', () => {
+    const template = synth({});
+    const instances = template.findResources('AWS::RDS::DBInstance');
+    expect(Object.keys(instances).length).toBeGreaterThan(0);
+    for (const instance of Object.values(instances)) {
+      expect(instance.Properties.AutoMinorVersionUpgrade).toBe(true);
+    }
   });
 });
 

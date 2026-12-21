@@ -25,6 +25,13 @@ export interface DatabaseProps {
   vpc: IVpc;
   projectName?: string;
   databaseInstanceType?: string;
+  /**
+   * Aurora MySQL engine version. A major version (e.g. "8.0") lets RDS choose
+   * the region's default minor version at cluster creation; a full version
+   * (e.g. "8.0.mysql_aurora.3.10.3") pins it.
+   * @default "8.0"
+   */
+  engineVersion?: string;
   isProd?: boolean;
   /**
    * Aurora MySQL backtrack window in seconds (0 or undefined = disabled).
@@ -52,6 +59,9 @@ export class Database extends Construct {
 
     const projectName = props.projectName ?? 'keycloak';
     const databaseInstanceType = props.databaseInstanceType ?? 'r5.large';
+    const engineVersion = props.engineVersion ?? '8.0';
+    // Major version ("8.0", "8.4") drives the parameter group family.
+    const engineMajorVersion = engineVersion.split('.').slice(0, 2).join('.');
     const isProd = props.isProd ?? false;
     const backtrackWindowSeconds = props.backtrackWindowSeconds;
     const dbPort = props.port ?? 3306;
@@ -90,17 +100,19 @@ export class Database extends Construct {
 
     this.databaseCluster = new DatabaseCluster(this, 'DBCluster', {
       engine: DatabaseClusterEngine.auroraMysql({
-        version: AuroraMysqlEngineVersion.VER_3_04_0,
+        version: AuroraMysqlEngineVersion.of(engineVersion, engineMajorVersion),
       }),
       vpc: props.vpc,
       writer: ClusterInstance.provisioned('writer', {
         instanceType,
         instanceIdentifier: `${projectName}-auth-db-writer`,
+        autoMinorVersionUpgrade: true,
       }),
       readers: [
         ClusterInstance.provisioned('reader', {
           instanceType,
           instanceIdentifier: `${projectName}-auth-db-reader`,
+          autoMinorVersionUpgrade: true,
         }),
       ],
       vpcSubnets: { subnetType: SubnetType.PRIVATE_WITH_EGRESS },
