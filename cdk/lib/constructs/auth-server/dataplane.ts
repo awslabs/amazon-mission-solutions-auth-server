@@ -102,6 +102,14 @@ export class DataplaneConfig extends BaseConfig {
   DATABASE_INSTANCE_TYPE?: string;
 
   /**
+   * Aurora MySQL engine version. A major version (e.g. "8.0") lets RDS choose
+   * the region's default minor version at cluster creation; a full version
+   * (e.g. "8.0.mysql_aurora.3.10.3") pins it.
+   * @default "8.0"
+   */
+  DATABASE_ENGINE_VERSION?: string;
+
+  /**
    * Aurora MySQL backtrack window in seconds (enables point-in-time rewind).
    * Max 72 hours (259200). Only supported for Aurora MySQL; set to 0 or omit to disable.
    * @default undefined (disabled)
@@ -180,6 +188,7 @@ export class DataplaneConfig extends BaseConfig {
     this.ECS_CPU_UTILIZATION_TARGET = this.ECS_CPU_UTILIZATION_TARGET ?? 75;
     this.JAVA_OPTS = this.JAVA_OPTS ?? '-server -Xms1024m -Xmx1638m';
     this.DATABASE_INSTANCE_TYPE = this.DATABASE_INSTANCE_TYPE ?? 'r5.large';
+    this.DATABASE_ENGINE_VERSION = this.DATABASE_ENGINE_VERSION ?? '8.0';
     this.DATABASE_PORT = this.DATABASE_PORT ?? 3306;
     this.DOMAIN_INTERNET_FACING = this.DOMAIN_INTERNET_FACING ?? true;
   }
@@ -427,6 +436,7 @@ export class Dataplane extends Construct {
       vpc: props.vpc,
       projectName: projectName,
       databaseInstanceType: this.config.DATABASE_INSTANCE_TYPE,
+      engineVersion: this.config.DATABASE_ENGINE_VERSION,
       isProd: isProd,
       backtrackWindowSeconds: this.config.BACKTRACK_WINDOW_SECONDS,
       port: databasePort,
